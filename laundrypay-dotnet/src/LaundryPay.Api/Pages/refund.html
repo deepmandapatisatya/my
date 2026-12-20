@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Refund request</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <!-- Linked from the receipt email: /r/<sessionId>. The unguessable id acts as the "login". -->
+  <div class="card" id="summary">Loading…</div>
+  <div id="error" class="error" hidden></div>
+  <div class="card" id="existing" hidden></div>
+
+  <form class="card" id="form" hidden>
+    <h2>Request a refund</h2>
+    <label for="reason">What went wrong?</label>
+    <select id="reason">
+      <option>Machine did not start</option>
+      <option>Machine stopped midway</option>
+      <option>Clothes were not clean/dry</option>
+      <option>Charged for the wrong machine</option>
+      <option>Other</option>
+    </select>
+    <label for="note">Details (optional)</label>
+    <textarea id="note" rows="3" maxlength="500"></textarea>
+    <label for="email">Email for updates (optional)</label>
+    <input id="email" type="email" placeholder="you@example.com">
+    <button type="submit">Send request</button>
+  </form>
+  <a class="btn secondary" id="back">Back to machine status</a>
+</main>
+<script type="module">
+  import { $, api, esc, money, lastPathPart, showError, when } from '/static/common.js';
+  const id = lastPathPart();
+  $('#back').href = `/s/${id}`;
+
+  async function load() {
+    try {
+      const v = await api(`/api/sessions/${encodeURIComponent(id)}`);
+      $('#summary').innerHTML = `<h1>${esc(v.machine.name)}</h1>
+        <div class="muted">Paid ${money(v.amount_paise)} on ${when(v.paid_at)} · <span class="badge ${esc(v.state)}">${esc(v.state)}</span></div>`;
+
+      const open = v.refunds.some((r) => ['requested', 'approved', 'processing'].includes(r.status));
+      $('#existing').hidden = v.refunds.length === 0;
+      $('#existing').innerHTML = '<h2>Your refund requests</h2>' + v.refunds.map((r) =>
+        `<div>${money(r.amount_paise)} <span class="badge ${esc(r.status)}">${esc(r.status)}</span>
+         <span class="muted">${esc(r.reason)} · ${when(r.created_at)}</span></div>`).join('');
+
+      const canAsk = v.paid_at && v.refundable_paise > 0 && !open;
+      $('#form').hidden = !canAsk;
+      if (!canAsk && v.paid_at && v.refundable_paise === 0 && !open) showError('This payment has already been fully refunded.');
+      if (!v.paid_at) showError('No payment was received for this session, so there is nothing to refund.');
+    } catch (err) { $('#summary').textContent = ''; showError(err.message); }
+  }
+
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showError('');
+    try {
+      await api('/api/refunds', { method: 'POST', body: { session_id: id, reason: $('#reason').value, note: $('#note').value, email: $('#email').value } });
+      await load();
+    } catch (err) { showError(err.message); }
+  });
+  load();
+  setInterval(load, 5000); // pick up the operator's decision
+</script>
+</body>
+</html>

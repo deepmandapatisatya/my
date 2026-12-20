@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operator dashboard</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main class="wide">
+  <h1>Operator dashboard</h1>
+  <div id="error" class="error" hidden></div>
+
+  <div class="grid" id="stats"></div>
+
+  <div class="card"><h2>Machines</h2><div id="machines"></div>
+    <p class="muted">Fault mode is a testing aid: <code>no_start</code> makes the machine ignore the start command (auto full refund),
+    <code>stop_early</code> makes it stop 40% in (auto partial refund).</p></div>
+
+  <div class="card"><h2>Refund requests waiting for you</h2><div id="queue"></div></div>
+  <div class="card"><h2>Recent sessions</h2><div id="sessions"></div></div>
+  <div class="card"><h2>Recent refunds</h2><div id="refunds"></div></div>
+  <div class="card"><h2>Payout estimate</h2><div id="payout"></div>
+    <a class="btn secondary" style="width:auto" href="/api/operator/sales.csv">Download sales CSV</a></div>
+  <div class="card"><h2>Ledger (audit trail)</h2><div id="ledger"></div></div>
+</main>
+<script type="module">
+  import { $, api, esc, money, when, showError } from '/static/common.js';
+
+  const table = (heads, rows) => rows.length
+    ? `<table><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table>` : '<p class="muted">Nothing yet.</p>';
+  const badge = (s) => `<span class="badge ${esc(s)}">${esc(s)}</span>`;
+
+  async function refresh() {
+    // Don't re-render while the operator is typing in a field, or their edit would be wiped.
+    if (['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    try {
+      const d = await api('/api/operator/overview');
+      showError('');
+      $('#stats').innerHTML = [
+        ['Sales today', money(d.today.gross)], ['Paid sessions today', d.today.n],
+        ['Refund requests waiting', d.refund_queue.length], ['Net sales (all time)', money(d.payout.net_sales)],
+      ].map(([k, v]) => `<div class="card"><div class="muted">${k}</div><div class="stat">${v}</div></div>`).join('');
+
+      $('#machines').innerHTML = table(['Machine', 'Status', 'Price ₹', 'Cycle (s)', 'Power', 'Fault mode', ''], d.machines.map((m) => `
+        <tr><td><b>${esc(m.name)}</b><br><span class="muted">${esc(m.code)}</span></td><td>${badge(m.availability)}</td>
+        <td><input style="width:80px" data-f="price" data-code="${esc(m.code)}" value="${m.price_paise / 100}"></td>
+        <td><input style="width:80px" data-f="cycle" data-code="${esc(m.code)}" value="${m.cycle_seconds}"></td>
+        <td>${Math.round(m.last_power_w || 0)} W</td>
+        <td><select data-f="fault" data-code="${esc(m.code)}">${['none', 'no_start', 'stop_early'].map((f) => `<option ${f === m.fault_mode ? 'selected' : ''}>${f}</option>`).join('')}</select></td>
+        <td><button class="small" data-save="${esc(m.code)}">Save</button></td></tr>`));
+
+      $('#queue').innerHTML = table(['When', 'Machine', 'Reason', 'Note', 'Session', 'Amount', ''], d.refund_queue.map((r) => `
+        <tr><td>${when(r.created_at)}</td><td>${esc(r.machine)}</td><td>${esc(r.reason)}</td><td>${esc(r.note || '')}</td>
+        <td>${badge(r.session_state)} ${esc(r.fail_reason || '')}</td><td>${money(r.amount_paise)}</td>
+        <td><button class="small" data-decide="approve" data-id="${esc(r.id)}">Approve</button>
+            <button class="small danger" data-decide="reject" data-id="${esc(r.id)}">Reject</button></td></tr>`));
+
+      $('#sessions').innerHTML = table(['When', 'Machine', 'State', 'Amount', 'Why failed'], d.sessions.map((s) => `
+        <tr><td>${when(s.created_at)}</td><td>${esc(s.machine)}</td><td>${badge(s.state)}</td><td>${money(s.amount_paise)}</td><td>${esc(s.fail_reason || '')}</td></tr>`));
+
+      $('#refunds').innerHTML = table(['When', 'Machine', 'Kind', 'Reason', 'Status', 'Amount', 'Decided by'], d.recent_refunds.map((r) => `
+        <tr><td>${when(r.created_at)}</td><td>${esc(r.machine)}</td><td>${esc(r.kind)}</td><td>${esc(r.reason)}</td><td>${badge(r.status)}</td><td>${money(r.amount_paise)}</td><td>${esc(r.decided_by || '')}</td></tr>`));
+
+      const p = d.payout;
+      $('#payout').innerHTML = table(['Gross', 'Refunds', 'Net sales', 'Gateway fee', 'Platform fee', 'Payable to operator'],
+        [`<tr><td>${money(p.gross)}</td><td>${money(p.refunds)}</td><td>${money(p.net_sales)}</td><td>${money(p.gateway_fee)}</td><td>${money(p.platform_fee)}</td><td><b>${money(p.payable_to_operator)}</b></td></tr>`]);
+
+      $('#ledger').innerHTML = table(['#', 'When', 'Type', 'Amount', 'Session'], d.ledger.map((l) => `
+        <tr><td>${l.id}</td><td>${when(l.created_at)}</td><td>${esc(l.type)}</td><td>${l.amount_paise ? money(l.amount_paise) : ''}</td><td>${esc(l.session_id || '')}</td></tr>`));
+    } catch (err) { showError(err.message); }
+  }
+
+  // One delegated click handler for every button on the page.
+  document.addEventListener('click', async (e) => {
+    const save = e.target.dataset.save;
+    const decide = e.target.dataset.decide;
+    try {
+      if (save) {
+        const val = (f) => document.querySelector(`[data-f="${f}"][data-code="${save}"]`).value;
+        await api(`/api/operator/machines/${save}`, { method: 'POST', body: {
+          price_paise: Math.round(Number(val('price')) * 100), cycle_seconds: Number(val('cycle')), fault_mode: val('fault') } });
+        document.activeElement.blur();
+      } else if (decide) {
+        await api(`/api/operator/refunds/${e.target.dataset.id}/decide`, { method: 'POST', body: { decision: decide } });
+      } else return;
+      refresh();
+    } catch (err) { showError(err.message); }
+  });
+
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

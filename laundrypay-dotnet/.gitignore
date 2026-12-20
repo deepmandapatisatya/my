@@ -1,0 +1,6 @@
+bin/
+obj/
+outbox/
+*.user
+.vs/
+.idea/

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pay for machine</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <!-- This is the page the QR sticker opens: /m/WASH-01 -->
+  <div class="card" id="machine">Loading machine…</div>
+  <div id="error" class="error" hidden></div>
+
+  <form class="card" id="form" hidden>
+    <h2>Pay and start</h2>
+    <label for="email">Email for your receipt (optional)</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+    <label for="phone">Mobile number (optional)</label>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="98xxxxxxxx">
+    <p class="muted">Optional. Used only to send your receipt and help with refunds.</p>
+    <button type="submit" id="pay">Pay with UPI</button>
+  </form>
+</main>
+<script type="module">
+  import { $, api, esc, money, lastPathPart, showError } from '/static/common.js';
+  const code = lastPathPart();
+
+  async function load() {
+    try {
+      const m = await api(`/api/machines/${encodeURIComponent(code)}`);
+      $('#machine').innerHTML = `
+        <h1>${esc(m.name)} <span class="badge ${esc(m.availability)}">${esc(m.availability)}</span></h1>
+        <div class="muted">${esc(m.location)}</div>
+        <div class="price">${money(m.price_paise)}</div>
+        <div class="muted">${Math.round(m.cycle_seconds / 60 * 10) / 10} minute cycle</div>`;
+      const ok = m.availability === 'idle';
+      $('#form').hidden = false;
+      $('#pay').disabled = !ok;
+      $('#pay').textContent = ok ? `Pay ${money(m.price_paise)} with UPI` :
+        { offline: 'Machine offline', busy: 'Machine in use', reserved: 'Someone is paying - try soon' }[m.availability];
+    } catch (err) {
+      $('#machine').textContent = '';
+      showError(err.message);
+    }
+  }
+
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    showError('');
+    $('#pay').disabled = true;
+    try {
+      // Creates the session + gateway order, then sends the customer to the (mock) UPI checkout.
+      const s = await api('/api/sessions', { method: 'POST', body: { code, email: $('#email').value, phone: $('#phone').value } });
+      location.href = s.pay_url;
+    } catch (err) {
+      showError(err.message);
+      load();
+    }
+  });
+
+  load();
+  setInterval(() => { if (!$('#pay').disabled || $('#form').hidden) load(); }, 5000); // keep availability fresh
+</script>
+</body>
+</html>

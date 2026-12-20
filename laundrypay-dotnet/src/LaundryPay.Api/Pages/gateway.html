@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mock UPI checkout</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <!-- MOCK of the hosted checkout a real gateway (Razorpay/Cashfree) or your UPI app would show. -->
+  <div class="notice">Demo payment page - no real money is used.</div>
+  <div class="card" id="box">Loading…</div>
+  <div id="error" class="error" hidden></div>
+</main>
+<script type="module">
+  import { $, api, esc, money, lastPathPart, showError } from '/static/common.js';
+  const orderId = lastPathPart();
+  let info;
+  try {
+    info = await api(`/api/gateway/${encodeURIComponent(orderId)}`);
+    $('#box').innerHTML = `
+      <div class="muted">Pay to ${esc(info.merchant)}</div>
+      <div class="price">${money(info.amount_paise)}</div>
+      <div class="muted">${esc(info.machine)} · order ${esc(info.order_id)}</div>
+      <button id="ok">Approve payment (enter UPI PIN)</button>
+      <button id="fail" class="secondary">Simulate failed payment</button>`;
+    for (const [id, outcome] of [['#ok', 'success'], ['#fail', 'failure']]) {
+      $(id).addEventListener('click', async () => {
+        showError('');
+        $('#ok').disabled = $('#fail').disabled = true;
+        try {
+          // The gateway now tells OUR server (signed webhook) what happened; meanwhile we show the status page.
+          await api(`/api/gateway/${encodeURIComponent(orderId)}/confirm`, { method: 'POST', body: { outcome } });
+          location.href = `/s/${info.session_id}`;
+        } catch (err) { showError(err.message); }
+      });
+    }
+  } catch (err) {
+    $('#box').textContent = '';
+    showError(err.message);
+  }
+</script>
+</body>
+</html>

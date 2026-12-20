@@ -1,0 +1,43 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{DA5B0073-0FE9-45EE-AFFD-EDA35969F880}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LaundryPay.Api", "src\LaundryPay.Api\LaundryPay.Api.csproj", "{099669C6-B7BF-4B3A-9119-FF39A7169C79}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LaundryPay.DeviceSim", "src\LaundryPay.DeviceSim\LaundryPay.DeviceSim.csproj", "{184ABAFD-F90F-4754-9CB9-BFFF440D56A5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{CF4E131F-1819-4C49-9405-E9D9541512FC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LaundryPay.Tests", "tests\LaundryPay.Tests\LaundryPay.Tests.csproj", "{6BCB9246-AFF0-4DC2-812D-8A6F8A746824}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{099669C6-B7BF-4B3A-9119-FF39A7169C79}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{099669C6-B7BF-4B3A-9119-FF39A7169C79}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{099669C6-B7BF-4B3A-9119-FF39A7169C79}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{099669C6-B7BF-4B3A-9119-FF39A7169C79}.Release|Any CPU.Build.0 = Release|Any CPU
+		{184ABAFD-F90F-4754-9CB9-BFFF440D56A5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{184ABAFD-F90F-4754-9CB9-BFFF440D56A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{184ABAFD-F90F-4754-9CB9-BFFF440D56A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{184ABAFD-F90F-4754-9CB9-BFFF440D56A5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6BCB9246-AFF0-4DC2-812D-8A6F8A746824}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6BCB9246-AFF0-4DC2-812D-8A6F8A746824}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6BCB9246-AFF0-4DC2-812D-8A6F8A746824}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6BCB9246-AFF0-4DC2-812D-8A6F8A746824}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{099669C6-B7BF-4B3A-9119-FF39A7169C79} = {DA5B0073-0FE9-45EE-AFFD-EDA35969F880}
+		{184ABAFD-F90F-4754-9CB9-BFFF440D56A5} = {DA5B0073-0FE9-45EE-AFFD-EDA35969F880}
+		{6BCB9246-AFF0-4DC2-812D-8A6F8A746824} = {CF4E131F-1819-4C49-9405-E9D9541512FC}
+	EndGlobalSection
+EndGlobal

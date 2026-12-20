@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LaundryPay demo</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <h1>LaundryPay demo</h1>
+  <p class="muted">Each machine would carry a QR sticker pointing to <code>/m/&lt;machine code&gt;</code>. Here are the demo machines - tap one as if you had scanned its sticker.</p>
+  <div id="list"></div>
+  <div class="card">
+    <h2>Operator</h2>
+    <a href="/operator">Open the operator dashboard</a>
+    <p class="muted">Default login: admin / admin</p>
+  </div>
+</main>
+<script type="module">
+  import { api, esc, money } from '/static/common.js';
+  const machines = await api('/api/machines');
+  document.querySelector('#list').innerHTML = machines.map((m) => `
+    <a href="/m/${esc(m.code)}" style="text-decoration:none;color:inherit">
+      <div class="card">
+        <b>${esc(m.name)}</b> <span class="badge ${esc(m.availability)}">${esc(m.availability)}</span><br>
+        <span class="muted">${esc(m.code)} · ${money(m.price_paise)} · ${Math.round(m.cycle_seconds / 60 * 10) / 10} min</span>
+      </div>
+    </a>`).join('');
+</script>
+</body>
+</html>
