@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Machine status</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <div class="card" id="head">Loading…</div>
+  <div id="error" class="error" hidden></div>
+  <div class="card" id="progress" hidden>
+    <ul class="steps" id="steps"></ul>
+    <div id="live" hidden>
+      <div class="timer" id="timer">--:--</div>
+      <div class="bar"><div id="fill"></div></div>
+      <div class="muted" id="power"></div>
+    </div>
+  </div>
+  <div class="card" id="message" hidden></div>
+  <div class="card" id="refunds" hidden></div>
+  <a class="btn secondary" id="refundLink" hidden>Problem? Request a refund</a>
+</main>
+<script type="module">
+  import { $, esc, money, mmss, lastPathPart, when } from '/static/common.js';
+  const id = lastPathPart();
+  let view = null;
+  let clockSkew = 0; // server_time - browser_time, so the countdown is right even if the phone clock is off
+
+  const STEPS = ['Payment received', 'Starting the machine', null /* Washing / Drying */, 'Done'];
+  const STATE_STEP = { paid: 0, starting: 1, running: 2, done: 3 };
+  const FAIL_TEXT = {
+    payment_failed: 'The payment did not go through. You have not been charged.',
+    no_start_ack: 'The machine did not start. Your full payment is being refunded automatically.',
+    device_error: 'The machine stopped before the cycle finished. The unused part of your payment is being refunded automatically.',
+    no_completion_report: 'We lost contact with the machine. The operator will review your payment and refund if needed.',
+    expired: 'This checkout expired before payment. Nothing was charged.',
+  };
+
+  function render() {
+    if (!view) return;
+    const v = view;
+    const verb = v.machine.type === 'dryer' ? 'Drying' : 'Washing';
+    $('#head').innerHTML = `<h1>${esc(v.machine.name)}</h1><div class="muted">${esc(v.machine.location)} · ${money(v.amount_paise)}</div>
+      <div style="margin-top:6px"><span class="badge ${esc(v.state)}">${esc(v.state)}</span></div>`;
+
+    const step = STATE_STEP[v.state];
+    const showSteps = step !== undefined || (v.state === 'failed' && v.paid_at);
+    $('#progress').hidden = !showSteps;
+    if (showSteps) {
+      $('#steps').innerHTML = STEPS.map((label, i) => {
+        const text = label || `${verb}`;
+        const cls = step === undefined ? (i < 1 ? 'done' : '') : i < step ? 'done' : i === step ? (v.state === 'done' ? 'done' : 'now') : '';
+        return `<li class="${cls}">${esc(text)}</li>`;
+      }).join('');
+    }
+
+    // Live countdown + power draw while running
+    $('#live').hidden = v.state !== 'running';
+    tickTimer();
+    if (v.state === 'running') $('#power').textContent = `Machine power draw: ${Math.round(v.power_w || 0)} W`;
+
+    // Plain-language message
+    const msg = $('#message');
+    msg.hidden = false;
+    if (v.state === 'created') msg.innerHTML = 'Waiting for your payment…';
+    else if (v.state === 'paid' || v.state === 'starting') msg.innerHTML = 'Payment received. Starting your machine…';
+    else if (v.state === 'running') msg.innerHTML = `${esc(verb)} in progress. You can close this page - the receipt email (if you gave one) has a link back here.`;
+    else if (v.state === 'done') msg.innerHTML = '<b>All done!</b> Please collect your items.';
+    else if (['failed', 'expired'].includes(v.state)) msg.innerHTML = esc(FAIL_TEXT[v.fail_reason] || 'Something went wrong.');
+    else msg.hidden = true;
+
+    // Refund summary
+    const rf = $('#refunds');
+    rf.hidden = v.refunds.length === 0;
+    rf.innerHTML = '<h2>Refunds</h2>' + v.refunds.map((r) =>
+      `<div>${money(r.amount_paise)} <span class="badge ${esc(r.status)}">${esc(r.status)}</span> <span class="muted">${esc(r.reason)}</span></div>`).join('') +
+      '<p class="muted">Refunds go back to your original UPI source in about 3-7 working days.</p>';
+
+    const link = $('#refundLink');
+    link.hidden = !v.paid_at;
+    link.href = `/r/${v.id}`;
+  }
+
+  function tickTimer() {
+    if (!view || view.state !== 'running' || !view.ends_at) return;
+    const left = Math.max(0, (view.ends_at - (Date.now() + clockSkew)) / 1000);
+    $('#timer').textContent = mmss(left);
+    $('#fill').style.width = `${Math.min(100, 100 - (left / view.cycle_seconds) * 100)}%`;
+  }
+  setInterval(tickTimer, 500);
+
+  function apply(v) { view = v; clockSkew = v.server_time - Date.now(); render(); }
+
+  // Live updates via Server-Sent Events; fall back to polling if the stream is blocked.
+  const events = new EventSource(`/api/sessions/${encodeURIComponent(id)}/events`);
+  events.onmessage = (e) => apply(JSON.parse(e.data));
+  setInterval(async () => {
+    if (events.readyState === EventSource.OPEN) return;
+    try { apply(await (await fetch(`/api/sessions/${encodeURIComponent(id)}`)).json()); } catch {}
+  }, 3000);
+</script>
+</body>
+</html>

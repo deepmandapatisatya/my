@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>LaundryPay.Api</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- PostgreSQL driver for Entity Framework Core 8 -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.*" />
+    <!-- Maps C# names (PricePaise) to PostgreSQL-style names (price_paise) so the tables look natural in psql/pgAdmin -->
+    <PackageReference Include="EFCore.NamingConventions" Version="8.0.*" />
+    <!-- Needed only if you later add migrations with `dotnet ef` -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The HTML pages are served by endpoints in Program.cs, so make sure they travel with the app -->
+    <None Update="Pages\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
